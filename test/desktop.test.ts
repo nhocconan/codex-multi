@@ -121,6 +121,11 @@ describe("sync while a profile is running", () => {
     });
     await sync();
     expect(existsSync(join(profileHome("work"), "config.toml"))).toBe(true);
+    // The command only invokes desktop reconciliation on macOS. Exercise
+    // the portable fake bundle directly on the other CI platforms.
+    if (process.platform !== "darwin") {
+      expect((await syncDesktopAliases([profile])).updated).toBe(1);
+    }
     expect(await fs.readFile(script, "utf8")).toContain("codex-multi desktop launcher");
   });
 });
