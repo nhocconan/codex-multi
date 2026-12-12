@@ -83,10 +83,11 @@ describe("profile home isolation", () => {
     }
   });
 
-  it("shares first-run rollouts, archives and writer locks without scanning chat contents", async () => {
+  it("shares first-run skills, plugins and history without scanning chat contents", async () => {
+    await fs.rm(join(base, "skills"), { recursive: true });
     const readdir = vi.spyOn(fs, "readdir");
     const [a, b] = await Promise.all([buildProfileHome("personal"), buildProfileHome("work")]);
-    for (const name of ["sessions", "archived_sessions", "thread-writer-locks"]) {
+    for (const name of ["sessions", "archived_sessions", "thread-writer-locks", "skills", "plugins"]) {
       await fs.writeFile(join(a, name, "fixture"), name);
       expect(await fs.readFile(join(b, name, "fixture"), "utf8")).toBe(name);
     }

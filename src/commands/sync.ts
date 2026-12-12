@@ -1,26 +1,29 @@
 import { desktopSupported, syncDesktopAliases } from "../core/desktop.ts";
 import { buildProfileHome } from "../core/profile-home.ts";
 import { isOnPath, profileMutationLockPath } from "../core/paths.ts";
-import { findRegistered, isSeparated, load } from "../core/registry.ts";
-import { withFileLock } from "../core/lock.ts";
+import { findRegistered, isSeparated, load, loadRegistered } from "../core/registry.ts";
+import { tryWithFileLock } from "../core/lock.ts";
 import { syncLaunchers } from "../core/wrappers.ts";
 
 export async function sync(): Promise<void> {
-  const profiles = await load();
-  for (const profile of profiles) {
-    await withFileLock(profileMutationLockPath(profile.slug), async () => {
+  for (const profile of await load()) {
+    const refreshed = await tryWithFileLock(profileMutationLockPath(profile.slug), async () => {
       const current = await findRegistered(profile.slug);
       if (current) await buildProfileHome(current.slug, isSeparated(current));
     });
+    if (!refreshed) {
+      console.warn(`Profile ${profile.slug} is busy. Its home will refresh on the next launch.`);
+    }
   }
+  const profiles = await loadRegistered();
   const result = await syncLaunchers(profiles);
   console.log(
-    `Synced ${profiles.length} profile(s): ${result.created} launcher(s) created, ${result.updated} updated, ${result.removed} removed.`,
+    `Launchers for ${profiles.length} profile(s): ${result.created} created, ${result.updated} updated, ${result.removed} removed.`,
   );
   console.log(`Launcher directory: ${result.dir}`);
   if (!isOnPath(result.dir)) {
     process.stderr.write(
-      `warning: launcher directory is not on PATH. Add:\n  export PATH="${result.dir}:$PATH"\n`,
+      `warning: add ${result.dir} to your PATH and reopen the terminal to use launchers.\n`,
     );
   }
   for (const conflict of result.conflicts) {

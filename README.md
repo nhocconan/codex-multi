@@ -1,520 +1,314 @@
-<div align="center">
+# Codex Multi
 
-# `codex-multi`
+Run two Codex accounts side by side. Type `codex-personal` in one terminal
+and `codex-work` in another. Each uses its own login. Plain `codex` keeps
+using your usual setup.
 
-Multiple Codex accounts. One command. One shared skills setup.
+[Quick start](#quick-start) · [Sharing](#what-profiles-share) · [macOS app](#desktop-app-aliases-macos) · [Commands](#commands) · [Updates](#update) · [Troubleshooting](#troubleshooting)
 
-`codex-personal` · `codex-work` · `codex-client`
-
-</div>
-
-Codex Multi gives every Codex account its own launcher and isolated
-login while keeping your existing config, skills, plugins, rules, MCP servers,
-memories, and sessions shared.
-
-```bash
-$ npx codex-multi add --name Personal --slug personal
-Sign in to the Codex account for "Personal".
-...
-Added Personal. Launch it with: codex-personal
-
-$ npx codex-multi add --name Work --slug work
-$ codex-personal
-$ codex-work exec "review this repository"
-```
-
-Profiles do not overwrite `~/.codex/auth.json`. Each launcher sets a different
-`CODEX_HOME`, so two accounts can run concurrently without a global “active
-account” race.
-
-Different profiles run concurrently. A single profile is lifecycle-locked
-while its Codex process is active so login, rename, or removal cannot replace
-credentials underneath that process.
-
-On macOS, profiles can also run side by side in the **Codex desktop app**
-(the ChatGPT desktop app with Codex built in): `cpm add --desktop` installs a
-Spotlight-findable alias app per profile — its own name, its own color-badged
-icon, its own sign-in — while chats and shared Codex state keep working exactly
-as above. See [Desktop app aliases (macOS)](#desktop-app-aliases-macos).
-
-## Install skills once, use them everywhere
-
-Your Codex skills stay in the normal `~/.codex/skills` directory. Codex Multi
-links that same directory into every managed profile, so a skill installed once
-is immediately available from `codex-personal`, `codex-work`, and every other
-account alias.
-
-The same sharing model covers rules, plugins, MCP configuration, memories, and
-sessions. Only credentials, generated profile config, and process-local runtime
-files stay isolated. You get separate accounts without maintaining separate
-toolboxes.
-
-## Install
-
-Requires Node.js 18+ and the official [`codex`](https://www.npmjs.com/package/@openai/codex)
-CLI on `PATH`.
-
-### npx
-
-```bash
-npx codex-multi add
-```
-
-There is no install step. After login, launch the generated alias directly:
-
-```bash
-codex-personal
-```
-
-Launchers created from an npx run pin the manager version that created them,
-so they keep working after npm clears its temporary cache without silently
-adopting future code. Run `npx --yes --package=codex-multi@latest codex-multi sync` to upgrade
-them to the latest release.
-
-### Global install
-
-For faster launcher startup and offline use:
-
-```bash
-npm install -g codex-multi
-cpm add
-```
-
-Both `cpm` and `codex-multi` invoke the manager after a global install. Account
-launchers always use the `codex-<slug>` form.
-
-### From source
-
-```bash
-git clone https://github.com/nhocconan/codex-multi.git
-cd codex-multi
-npm install
-npm run verify
-npm install -g .
-```
-
-Launchers are installed into a writable directory on `PATH`, preferring
-`~/.local/bin`. If that directory is not on `PATH`, the tool prints the exact
-line to add to your shell profile.
+> [!IMPORTANT]
+> Profiles **share local chats, skills and plugins by default**. If work and
+> personal history must stay separate, add `--separated` when creating the
+> work profile. Both modes use settings from your base `config.toml`.
 
 ## Quick start
 
-```bash
-# Browser login
+### 1. Install
+
+Use a current Node.js LTS release with npm. The manager requires Node.js 18+
+and the [official Codex CLI](https://github.com/openai/codex) on your `PATH`.
+If `codex --version` already works, skip the first command.
+
+```sh
+npm install -g @openai/codex
+npm install -g codex-multi
+codex --version
+cpm --version
+```
+
+`cpm` is short for `codex-multi`. Run `cpm` by itself to open the interactive
+profile picker.
+
+<details>
+<summary>Use npx without installing the manager globally</summary>
+
+Replace `cpm` in any example with `npx codex-multi@latest`. You still need
+the official Codex CLI.
+
+```sh
+npx codex-multi@latest add --name Personal --slug personal
+npx codex-multi@latest list
+codex-personal login status
+```
+
+If you already created `personal` here, skip its `add` command below.
+
+</details>
+
+### 2. Create your accounts
+
+Sign in to the intended account in the browser after each command.
+Check which account the browser selected before approving.
+
+```sh
 cpm add --name Personal --slug personal
+cpm add --name Work --slug work
+```
 
-# Device-code login for a remote/headless terminal
-cpm add --name Work --slug work --device-auth
+For private work history, use `cpm add --name Work --slug work --separated`
+in place of the second command. Create each profile only once.
 
-# Import the login already stored in ~/.codex/auth.json
-cpm import --name Current --slug current
+The name is the label you see in the picker. The **slug** is the command
+suffix. For example, `work` creates `codex-work`. Use lowercase letters,
+digits and internal hyphens. The slug `multi` is reserved.
 
-# Create a profile that also gets a macOS desktop app alias
-cpm add --name Work --slug work --desktop
+### 3. Verify and launch
 
-# See all launchers
+```sh
 cpm list
-
-# Use an account anywhere normal codex works
-codex-personal
-codex-work exec "fix the failing tests"
-codex-work review
-codex-personal resume --last
+codex-personal login status
+codex-work login status
+cpm doctor
 ```
 
-Running `cpm` with no arguments opens an interactive profile picker.
-Choose **Manage profiles** to sign in with another account, edit a profile,
-or remove one you no longer use. Removal asks for confirmation and deletes that
-profile's isolated login and owned launcher. It leaves other profiles and the
-base `~/.codex/auth.json` alone.
+Look for `ready` beside each profile and check the sign-in method.
+These checks inspect local state. A server can still reject an expired login.
 
-To sign in again with the same profile, run:
+Open your project, then run `codex-personal` or `codex-work`. To switch,
+exit the session and launch the other command, or open a second terminal.
+A profile can have one managed CLI process at a time.
 
-```bash
-codex-student login --device-auth
+If your shell can't find `codex-work`, run `cpm launch work` immediately
+and follow the [launcher troubleshooting steps](#troubleshooting).
 
-# With npx, including when an older launcher still blocks login:
-npx --yes --package=codex-multi@latest codex-multi login student --device-auth
-```
+## What profiles share
 
-Omit `--device-auth` for browser login. You can also use `cpm login student` or
-choose **Manage profiles → Student → Sign in with another account**. When a
-launch detects missing or unusable local credentials in an interactive terminal,
-it offers device-code or browser login and continues the original command after
-sign-in. Noninteractive launches print recovery commands instead of prompting.
-Credentials that remain on disk but have been revoked by the server may still
-need an explicit login command.
+| Data | Default profile | With `--separated` |
+| --- | --- | --- |
+| Codex login and desktop app data | Private | Private |
+| Local chats and archives | Shared | Private |
+| Skills, plugins and memories in the base home | Shared | Private |
+| Settings from `~/.codex/config.toml` | Mirrored | Mirrored |
+| Cloud tasks, credits and service access | Account and workspace | Account and workspace |
 
-The slug and launcher stay the same. If the new login fails, Codex Multi restores
-the previous profile login. If you have already removed a profile,
-`cpm add --name Student --slug student` can reuse its slug.
+Every profile has its own `CODEX_HOME` and writable `auth.json`. Codex Multi
+never replaces `~/.codex/auth.json` with a profile login. Treat login files
+as passwords. Keep them out of Git, screenshots and issue reports.
 
-## Continue a local chat in another profile
+The manager refreshes shared links and regenerates the profile's `config.toml`
+on launch and sync. Edit the base configuration for lasting changes. Codex
+Multi forces file-based Codex credentials and clears competing Codex login
+variables. Custom providers and MCP servers can still use settings, paths
+and environment variables shared by your shell. Profiles run as the same
+operating system user.
 
-Exit the original CLI session or quit the Desktop instance that has the chat
-open. From the same project directory, use the destination profile's launcher:
-
-```bash
-codex-work resume <thread-id>
-codex-work resume --all
-```
-
-The first command continues the original thread. The second opens the picker
-across working directories. For a thread started by `codex exec`, pass its ID
-directly or add `--include-non-interactive` to the interactive resume picker.
-On macOS, open `cpm desktop work` and select the chat in its original local
-project. An “active writer” error means the previous process still holds the
-thread. Quit that process before trying the same ID again.
-
-If Codex asks for the original ChatGPT account or workspace, use that account
-to resume the same ID. To continue with the new account, fork the local chat:
-
-```bash
-codex-work fork <thread-id>
-```
-
-The native fork creates a new ID with the prior conversation as context. Send
-a message to save the fork, exit the CLI, then open it in the destination
-Desktop profile or use `codex-work resume <new-thread-id>`. The destination
-account supplies its own model access, workspace credits and connector permissions.
-
-Shared profiles initialize rollout, archive and writer-lock directories before
-the first turn. They use Codex's `sqlite_home` for the shared thread database,
-honoring an explicit SQLite location. An upgrade preserves an older profile's
-independent history database and populated rollout directories. Open those
-chats with the profile that created them. `--separated` keeps a private store.
-These mechanisms apply to chats persisted on this machine. Cloud tasks and
-account-scoped projects follow the account and workspace selected in Codex.
+A shared profile can use a skill installed in `~/.codex/skills`. A separated
+profile keeps its own skills directory. The sharing mode is chosen at creation.
+To change modes, create a new profile with a different slug.
 
 ## Commands
 
-| Command | Purpose |
-|---|---|
-| `cpm` | Interactive picker |
-| `cpm add` | Create a profile and run `codex login` |
-| `cpm import` | Copy the current file-based Codex login into a profile |
-| `cpm list` | Show profiles and safe login metadata |
-| `cpm launch <slug>` | Launch a profile and pass all remaining args to Codex |
-| `cpm use <slug>` | Alias for `launch` |
-| `cpm desktop <slug>` | Open a profile in an isolated Codex desktop app instance (macOS) |
-| `cpm login <slug>` | Replace a login; restores the old one if login fails |
-| `cpm edit <slug>` | Change the label or `codex-<slug>` command; `--desktop/--no-desktop/--desktop-name/--desktop-color` |
-| `cpm remove <slug>` | Delete one profile, its isolated credentials, and its desktop alias |
-| `cpm sync` | Rebuild profile config, launcher scripts, and desktop aliases |
-| `cpm doctor` | Audit auth, isolation, duplicate credentials, launchers, and aliases |
+| Task | Command |
+| --- | --- |
+| Pick an account or manage profiles | `cpm` |
+| See profiles and local login status | `cpm list` |
+| Open Work | `codex-work` or `cpm launch work` |
+| Pass arguments directly to Codex | `cpm launch work -- exec "Summarize this project"` |
+| Review local changes | `codex-work review` |
+| Sign in again | `cpm login work` |
+| Sign out and keep the profile | `codex-work logout` |
+| Change the display name | `cpm edit work --name "Day job"` |
+| Change the launcher to `codex-job` | `cpm edit work --slug job` |
+| Check configuration and launchers | `cpm doctor` |
+| Refresh all profiles and aliases | `cpm sync` |
+| Delete a profile after confirmation | `cpm remove work` |
+| Show options | `cpm --help` |
 
-Common options:
+`cpm use` and `cpm run` are aliases for `cpm launch`. The native
+`--profile` option selects Codex settings. The launcher selects the account.
 
-```text
---name, -n <label>
---slug, -s <suffix>
---device-auth
---api-key-env <ENV_NAME>
---access-token-env <ENV_NAME>
---desktop                 also install a desktop app alias (macOS)
---desktop-name <name>     custom alias name, e.g. "Codex Job"
---desktop-color <color>   alias icon badge color (auto|none|red|orange|…)
---separated               keep this profile's Codex state fully private
-```
+> [!WARNING]
+> Removal deletes the profile's login, **private chats**, local files,
+> launcher, desktop alias and desktop data. Shared files in the base home
+> remain. To remove only a macOS shortcut, run `cpm edit work --no-desktop`.
 
-Secrets are deliberately accepted through environment variable names instead
-of literal flags, keeping them out of shell history and process listings:
+### Other ways to sign in
 
-```bash
-export MY_CODEX_API_KEY="..."
-cpm add --name API --slug api --api-key-env MY_CODEX_API_KEY
-unset MY_CODEX_API_KEY
-```
+Choose one method when creating a profile. For an existing profile use
+`cpm login work`, optionally with `--device-auth`, `--api-key-env NAME` or
+`--access-token-env NAME`. Quit that profile's desktop app and exit any
+active CLI session first. A failed replacement restores the previous login.
 
-## How it works
+- **Remote terminal** — Run `cpm add --name Remote --slug remote --device-auth`
+  and follow the code prompt.
+- **Existing file login** — Run `cpm import --name Current --slug current` to
+  copy the base login once. If the login exists only in the OS keyring, use
+  `cpm add` for a fresh sign-in. The two copies refresh independently.
+- **API key or access token** — Supply the name of an environment variable
+  populated by your secret manager. For example, run
+  `cpm add --name API --slug api --api-key-env MY_CODEX_KEY`. The manager
+  sends its value to Codex over standard input. Clear the variable afterward.
 
-OpenAI documents that Codex stores file-based credentials in
-`$CODEX_HOME/auth.json` and that `CODEX_HOME` defaults to `~/.codex`.
-Codex Multi uses that supported boundary:
+See [OpenAI's authentication guide](https://developers.openai.com/codex/auth/)
+for sign-in methods and workspace requirements.
 
-The manager enforces file-based credential storage at the CLI invocation boundary,
-including when a project or named Codex config profile has different defaults.
-Overrides that select another credential store are rejected. Ambient
-`CODEX_API_KEY`, `CODEX_ACCESS_TOKEN`, OpenAI login variables, and workload identity
-selectors are removed before launch; custom MCP/provider environment remains
-available.
+## Continue a local chat in another profile
 
-```text
-~/.config/codex-multi/
-├── profiles.json
-├── profiles/
-│   ├── personal/
-│   │   ├── auth.json       real file: Personal credentials
-│   │   ├── config.toml     regenerated config, credential store forced to file
-│   │   ├── skills -> ~/.codex/skills
-│   │   ├── sessions -> ~/.codex/sessions
-│   │   └── ...             other non-auth state shared from ~/.codex
-│   └── work/
-│       ├── auth.json       real file: Work credentials
-│       └── ...
-└── desktop/
-    └── work/               per-profile desktop app data (macOS aliases)
+Close the chat in its original CLI or desktop instance first. From the
+same project directory, run `codex-work resume --all` and choose the chat.
+For chats created by `exec`, use `codex-work resume --all --include-non-interactive`.
 
-~/.local/bin/
-├── codex-personal
-└── codex-work
-```
+If you know the thread ID, replace `THREAD_ID` in these examples.
 
-On every launch the manager:
+| Goal | Command |
+| --- | --- |
+| Continue the original conversation | `codex-work resume THREAD_ID` |
+| Start a copy under Work with the prior context | `codex-work fork THREAD_ID` |
 
-1. verifies the profile has usable credentials;
-2. refreshes links to the base Codex home;
-3. regenerates `config.toml` from the current base config and forces
-   `cli_auth_credentials_store = "file"`;
-4. removes competing auth environment variables;
-5. starts the current `codex` binary with the profile’s `CODEX_HOME`;
-6. relays signals and returns Codex’s exit code.
+If Codex requires the original account or workspace, return to that account
+to keep the original ID. To continue under Work, fork and send a message
+to save the new thread. Only share conversation content you are allowed
+to use in the destination workspace.
 
-Managed TOML is parsed and regenerated, so its comments and formatting normalize;
-the base file is unchanged. Repeated launches preserve an unchanged private
-config file instead of replacing it. Invalid TOML reports a repair instruction
-without printing config contents.
-
-Codex can refresh its tokens normally because each profile’s `auth.json` is a
-real writable file. Process-local directories such as `ipc`, `process_manager`,
-and temporary files also stay private to each profile. The registry contains
-labels and slugs only—never tokens.
-
-See OpenAI’s [Codex authentication documentation](https://developers.openai.com/codex/auth)
-for the credential-storage contract and security guidance.
+This requires shared local history. Older profiles may have their own
+history database or populated session directories. Sync preserves them.
+Use `cpm doctor` to check for a local database and reopen those chats
+with the profile that created them.
 
 ## Desktop app aliases (macOS)
 
-Profiles can also open in the official Codex desktop app (the ChatGPT desktop
-app with Codex built in, or a standalone Codex.app) side by side, each signed
-into its own account:
+Install the official ChatGPT desktop app with Codex, or use an existing
+Codex.app. To open an existing profile directly, run `cpm desktop work`.
+For a shortcut you can find in Spotlight, run the following once.
 
-```bash
-# While creating a profile
-cpm add --name Work --slug work --desktop
-
-# Or later / from the interactive "Manage profiles" menu
-cpm edit work --desktop
-cpm edit work --desktop-name "Codex Job"
-cpm edit work --no-desktop
-
-# Straight from the terminal
-cpm desktop work
+```sh
+cpm edit work --desktop --desktop-name "ChatGPT Work" --desktop-color blue
+cpm doctor
 ```
 
-Use `cpm desktop work` for desktop launches. The native `codex-work app` path is
-blocked because it cannot select the manager's isolated Electron data directory;
-its help remains available. Quit that profile's app before `login`, `logout`, or
-credential recovery, including when global Codex options precede the command.
+Open **ChatGPT Work** from Spotlight or `~/Applications`. Check the account
+in the app's profile menu. Repeat with a different slug and shortcut name
+for each account. For a new profile, you can include `--desktop` in `cpm add`.
 
-### Enable desktop for an existing profile
+- **Change the badge** with `cpm edit work --desktop-color teal`. Use
+  `auto` for the default or `none` for the original icon. Running windows
+  use the official app's Dock icon.
+- **Remove the shortcut** with `cpm edit work --no-desktop`. The account,
+  CLI launcher and desktop data stay available.
+- **Open a profile** with its shortcut or `cpm desktop work`. The manager
+  blocks `codex-work app` because it cannot specify a separate desktop data
+  directory through that command.
 
-On macOS, install the official Codex desktop app first. You can reuse a profile
-already registered with Codex Multi; adding its desktop alias keeps its existing
-credentials and does not require creating the profile again.
-
-```bash
-# Get the latest manager and refresh existing launchers/aliases
-npx --yes --package=codex-multi@latest codex-multi sync
-
-# Find the existing profile's slug (the suffix in codex-<slug>)
-npx --yes --package=codex-multi@latest codex-multi list
-
-# Replace work with your existing slug; optionally choose a name and color
-npx --yes --package=codex-multi@latest codex-multi edit work --desktop \
-  --desktop-name "Codex Work" --desktop-color blue
-
-# Open it immediately, then check the installation
-npx --yes --package=codex-multi@latest codex-multi desktop work
-npx --yes --package=codex-multi@latest codex-multi doctor
-```
-
-Find **Codex Work** in Spotlight or `~/Applications` for subsequent launches.
-With a global install, the equivalent enable command is `cpm edit work --desktop`.
-Run the enable command once for each existing profile you want in the desktop app;
-use a different alias name for each. To remove only the alias, run
-`cpm edit work --no-desktop` (or the same `npx` invocation with `edit work --no-desktop`);
-the profile and its credentials remain available.
-
-If detection fails, set `CODEX_MULTI_DESKTOP_APP` to the installed `.app` path
-when running the enable command. If a CLI session holds the profile lock, exit
-that session before enabling or refreshing its alias. After a manager update,
-run the latest `sync` command above on each machine to refresh its launchers.
-
-Each profile gets an alias app in `~/Applications`, named after the detected
-desktop app plus the profile label (e.g. **ChatGPT Work**, **ChatGPT Teacher**).
-Spotlight or Raycast finds it, and you can pin it to the Dock. Every alias
-icon is the app's own icon with a **color badge** in the corner, so profiles
-are distinguishable at a glance; the color is assigned per profile (stable,
-derived from the slug) and can be chosen explicitly:
-
-```bash
-cpm edit work --desktop-color blue     # red orange yellow green teal blue
-                                         # purple pink cyan lime — or none
-cpm edit work --desktop-color auto     # back to the per-slug default
-```
-
-Under the hood each alias launches the unmodified desktop app with the
-profile's `CODEX_HOME` and its own app data directory, so sign-in sessions,
-window state, and credentials stay per profile while Codex history, projects,
-skills, and config use the shared local home. Cloud-backed features use the
-selected account and workspace. The desktop app's UI-state file stays private per
-profile so simultaneous instances never conflict. Opening the same alias twice
-reuses the running instance.
-
-Aliases use a private, fully bundled manager runtime under
-`~/.config/codex-multi/runtime`, so they continue working if an `npx` cache is
-removed. They use the Node executable available when installed; run `cpm sync`
-after moving or removing that Node installation. Each alias refreshes the
-profile's shared config before launching and clears ambient auth variables.
-Quit a profile's desktop instance before signing in again, renaming its command
-suffix, or removing it. Alias names and colors can be refreshed while it runs.
-
-If a desktop launch times out, credential changes, renames, and removal stay
-blocked until the app is observed running or you cancel the launch. After
-quitting the app and cancelling any queued launch, recover with:
-
-```bash
-cpm desktop-reset-pending work --confirm-quit
-```
-
-This command refuses to clear the pending launch while that profile is running.
-
-Aliases carry an ownership marker in their bundle `Info.plist`; `cpm` only ever
-touches its own bundles and never replaces a foreign app of the same name.
-An alias owned by another profile or manager data root is also a conflict.
-`cpm remove` deletes the alias and its desktop app data; `cpm sync` and
-`cpm doctor` keep aliases consistent with the registry.
-
-One macOS limit to know: while profile instances are **running**, their windows
-use the official app's Dock/⌘-Tab icon. macOS exposes a running app's icon as
-read-only to other processes; the official app would need to support changing
-its own icon for each profile. This manager cannot set it through supported
-external APIs. The distinct icons and names apply where
-you pick the profile: Spotlight, Raycast, Launchpad, and pinned Dock aliases.
-The larger color badges distinguish these aliases; they do not change the
-official app's running Dock icons. Connector OAuth callbacks using the
-`codex:` scheme can still reach the default app instance; this tool does not
-register a callback chooser by default. Enable the optional router below to
-choose which running profile receives browser approvals.
+Each shortcut starts the unmodified app with a profile-specific Codex home
+and Electron data directory. Opening the same shortcut reuses the running
+instance. The manager only replaces shortcuts it owns for that profile and
+manager directory. Choose another name if one is already taken.
 
 ### Apps, plugins, and browser approvals
 
-Shared profiles reuse the base Codex skills, plugins, and MCP configuration.
-A new `--separated` profile keeps those files private, while its managed
-`config.toml` still mirrors the base configuration. Custom MCP servers that use
-credentials from your shell environment keep their own authentication behavior;
-Codex Multi isolates Codex login credentials, not every third-party environment
-variable.
+By default, `codex:` links go to the system's registered app, which can be
+a different profile. If you connect services from several profiles, you
+can enable a chooser on macOS 12+.
 
-Enable callback routing once on macOS before connecting apps in separate profiles:
+<details>
+<summary>Set up or remove the optional browser approval chooser</summary>
 
-```bash
-npx --yes --package=codex-multi@latest codex-multi callback-router enable
-npx --yes --package=codex-multi@latest codex-multi callback-router status
+This changes the system handler for `codex:` links and installs a local
+helper and user LaunchAgent to maintain that choice. The helper builds
+with Apple's Command Line Tools. Run `xcode-select --install` if needed.
+
+```sh
+cpm callback-router enable
+cpm callback-router status
 ```
 
-This installs a small local helper and a user LaunchAgent. It registers the
-`codex:` URL handler and keeps that registration active while enabled, because
-the official app may reclaim it when starting. The official app remains
-unchanged. The helper compiles locally using Apple Command Line Tools; if they
-are missing, run `xcode-select --install` and retry. macOS may ask for Automation
-permission to send the approval to Codex.
+1. Start the connection in the intended desktop profile.
+2. Verify the service account in your browser, then approve.
+3. In **Choose the Codex profile for this callback**, select the same
+   running profile. macOS may request Automation permission.
+4. Check the connection in that profile. Repeat for each account.
 
-For Gmail, Google Drive, GitHub, Figma, or another browser-based connector:
+There is no default selection. The helper delivers the approval only to
+the selected process. If it exits, restart the connection. Approval URLs
+stay in memory. To restore the previous handler, run
+`cpm callback-router disable`. Existing service connections stay in the app.
 
-1. Open the intended profile and start its connection in the official app.
-2. Check the browser is signed into the service account you want, then approve.
-3. In **Choose the Codex profile for this callback**, explicitly select that
-   same running profile and continue. There is no default selection.
-4. Confirm the connection appears in that profile. Repeat independently for
-   another account or a separated profile.
+</details>
 
-Only running apps are offered. If an app closes before delivery, the router
-reports failure; it never sends the approval to another account. Approval URLs
-stay in memory and are never written to disk or passed to subprocesses.
+## Update
 
-To stop routing and restore the previous URL handler:
+Update the manager and refresh launchers **on each machine**. Exit active
+CLI sessions first for a complete refresh. For a global installation, run
 
-```bash
-npx --yes --package=codex-multi@latest codex-multi callback-router disable
+```sh
+npm install -g codex-multi@latest
+cpm sync
+cpm doctor
 ```
 
-With routing off, callbacks use the default official app instance and may reach
-a different profile. Existing connections remain managed by the official app.
-Each connector still requires its own service approval and account validation.
+For npx, refresh the version pinned in the launcher fallback with
 
-If you want a profile whose Codex state is **not** shared at all (private
-history, projects, and sessions), create it with `--separated`:
-
-```bash
-cpm add --name Lab --slug lab --separated
+```sh
+npx --yes --package=codex-multi@latest codex-multi sync
+npx --yes --package=codex-multi@latest codex-multi doctor
 ```
 
-## Importing the current account
+Sync updates launchers and the shared desktop runtime. A busy profile's
+home refreshes on its next launch. If sync reports a busy desktop shortcut,
+run sync again after the session ends. Also run sync after moving Node.js.
 
-`cpm import` reads `~/.codex/auth.json`. If Codex is configured to keep
-credentials only in the OS keyring, there may be no file to import. Create a
-file-based login first:
+Update the official Codex CLI and ChatGPT app through their own installers.
+See [tested versions](TESTING.md#codex-compatibility) and
+[OpenAI release notes](https://developers.openai.com/codex/changelog/).
 
-```bash
-codex -c 'cli_auth_credentials_store="file"' login
-cpm import --name Current --slug current
-```
+## Troubleshooting
 
-Treat every managed `auth.json` like a password. They are written with mode
-`0600` on Unix and must never be committed, pasted into issues, or shared.
+| Symptom | What to do |
+| --- | --- |
+| `codex-work` is missing | Run `cpm sync`. Add the printed launcher directory to your user `PATH` and reopen the terminal. Use `cpm launch work` in the meantime. |
+| Launcher name already taken | Run `cpm edit work --slug work-2`. Use `codex-work-2` afterward. |
+| Login expired or wrong account | Quit that profile's desktop app, exit its CLI, then run `cpm login work`. For remote login, add `--device-auth`. |
+| Another operation holds a lock | Close the CLI session for that slug. Wait for any sign-in or edit to finish, then retry. |
+| A chat has an active writer | Close the original session or quit the desktop instance using that thread before resuming it. |
+| Unsupported global option | Compare `codex --help` with the command you typed. [Update the manager](#update) and refresh launchers. |
+| Desktop app moved | Run `cpm edit work --desktop` to detect it again. Set `CODEX_MULTI_DESKTOP_APP` first for a custom install. |
+| Desktop launch timed out | Check whether the app finished opening. If you cancelled the launch, follow the recovery instructions below. |
 
-## Environment overrides
+**Recover a cancelled desktop launch** only after quitting the profile's app
+and cancelling queued launches. Run `cpm desktop-reset-pending work --confirm-quit`.
+The manager refuses while the profile is running. Until startup is observed
+or cancellation is confirmed, login replacement, slug changes and removal
+stay blocked.
 
-These are useful for testing or nonstandard installations:
+### Environment overrides
 
-| Variable | Meaning |
-|---|---|
-| `CODEX_MULTI_HOME` | Manager state root |
-| `CODEX_MULTI_BASE_HOME` | Shared base Codex home (default `~/.codex`) |
-| `CODEX_MULTI_BIN_DIR` | Launcher directory |
+Use absolute paths for custom locations and keep them consistent across
+shells. `cpm doctor` shows the active paths.
+
+| Variable | Purpose |
+| --- | --- |
+| `CODEX_MULTI_HOME` | Manager state, normally `~/.config/codex-multi` or `%APPDATA%\codex-multi` on Windows |
+| `CODEX_MULTI_BASE_HOME` | Base Codex directory, normally `~/.codex` |
+| `CODEX_MULTI_BIN_DIR` | Launcher directory, preferably `~/.local/bin` when writable and on `PATH` |
 | `CODEX_MULTI_CODEX_BIN` | Exact Codex executable |
-| `CODEX_MULTI_DESKTOP_APP` | Path to the desktop `.app` bundle |
-| `CODEX_MULTI_APPS_DIR` | Directory for desktop aliases (default `~/Applications`) |
-
-## Design boundaries
-
-- This tool manages Codex accounts for the CLI and launches the official
-  desktop app with per-profile data. It never modifies the desktop app itself
-  and never copies credentials into the base `~/.codex/auth.json`.
-- Codex configuration profiles selected by `codex --profile` customize model
-  and sandbox settings; they are separate from the account profiles managed
-  here.
-- Non-auth Codex state is intentionally shared across profiles. Use
-  `cpm add --separated` when a profile needs fully isolated histories and
-  plugins.
-- Launchers and desktop aliases never replace unrelated existing files. `cpm
-  doctor` reports the collision.
+| `CODEX_MULTI_DESKTOP_APP` | Path to the official macOS `.app` |
+| `CODEX_MULTI_APPS_DIR` | Shortcut directory, normally `~/Applications` |
 
 ## Development
 
-```bash
-npm install
-npm run typecheck
-npm test
-npm run build
+Use Node.js 22 or 24 with the checked-in lockfile.
+
+```sh
+git clone https://github.com/nhocconan/codex-multi.git
+cd codex-multi
+npm ci
+npm run verify
+npm run test:native-cli
 npm pack --dry-run
 ```
 
-With the official Codex CLI installed, `npm run test:native-cli` checks argument
-parsing, credential selection, cross-profile resumes and forks using temporary
-homes and synthetic credentials. Model requests go to a local test server.
-The test also resumes a chat through the desktop app-server protocol and
-verifies that the CLI can continue the resulting turn.
+The native test needs the official CLI. It uses temporary profiles, fake
+logins and a local model server. See [Testing](TESTING.md) for the desktop
+backend check and release procedure.
 
-The published CLI keeps its runtime surface small: `cross-spawn` safely runs
-Codex’s Windows `.cmd` shim, `proper-lockfile` protects profile lifecycle
-operations across processes and recovers stale locks after crashes, and the
-dependency-free `pngjs` recolors alias icons without native image libraries.
-`smol-toml` preserves configuration semantics while enforcing isolated credential
-storage; its license is included in `THIRD_PARTY_NOTICES.md`.
-
-## License
-
-MIT
+[Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

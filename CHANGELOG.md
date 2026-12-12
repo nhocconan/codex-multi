@@ -4,6 +4,27 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-12
+
+### Fixed
+
+- Forward Codex Cloud `--cloud` and `--env` options while preserving the
+  desktop and login checks for prefixed commands.
+- Share skills and plugin directories from the first launch on a fresh setup.
+- Allow setup to be retried after correcting a broken base configuration.
+  Suggest a working manager command if the launcher is unavailable.
+- Update the bundled `cross-spawn` dependency to 7.1.2.
+
+### Changed
+
+- Sync now updates launchers and the desktop runtime even when one profile
+  is busy. That profile's home refreshes on next launch. Run sync again
+  after exit to refresh a deferred desktop shortcut.
+- Simplify setup, sharing and recovery instructions. Removal prompts now
+  mention private history and desktop data.
+- Test actual profile creation, the generated launcher, doctor and Cloud
+  argument parsing against the latest stable Codex CLI in CI.
+
 ## [0.3.5] - 2026-11-27
 
 ### Fixed

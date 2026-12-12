@@ -54,9 +54,10 @@ export async function buildProfileHome(slug: string, separated = false): Promise
 
   if (!separated) {
     const names = new Set(entries.map(entry => entry.name));
-    const missing = ["sessions", "archived_sessions", "thread-writer-locks"].filter(name => !names.has(name));
+    const missing = ["sessions", "archived_sessions", "thread-writer-locks", "skills", "plugins"]
+      .filter(name => !names.has(name));
     if (missing.length) {
-      // Establish one namespace before Codex lazily creates its first rollout or writer lock.
+      // Link these before Codex creates private directories on first use.
       await Promise.all(missing.map(name => fs.mkdir(join(base, name), { recursive: true, mode: 0o700 })));
       entries = await fs.readdir(base, { withFileTypes: true });
     }

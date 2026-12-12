@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { withFileLock } from "../src/core/lock.ts";
+import { tryWithFileLock, withFileLock } from "../src/core/lock.ts";
 
 let root = "";
 
@@ -15,6 +15,19 @@ afterEach(async () => {
 });
 
 describe("cross-process file lock", () => {
+  it("defers only a busy lock and propagates action errors", async () => {
+    const path = join(root, "busy");
+    const mustNotRun = async () => { throw new Error("unexpected action"); };
+    await withFileLock(path, async () => {
+      expect(await tryWithFileLock(path, mustNotRun)).toBe(false);
+    });
+    await fs.mkdir(`${path}.lock`);
+    expect(await tryWithFileLock(path, mustNotRun)).toBe(false);
+    await fs.rmdir(`${path}.lock`);
+    await expect(tryWithFileLock(path, mustNotRun)).rejects.toThrow("unexpected action");
+    expect(await tryWithFileLock(path, async () => {})).toBe(true);
+  });
+
   it("serializes concurrent operations", async () => {
     const lock = join(root, "registry.lock");
     let active = 0;

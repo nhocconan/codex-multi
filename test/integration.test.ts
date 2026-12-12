@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -6,7 +6,7 @@ import { add } from "../src/commands/add.ts";
 import { launch } from "../src/commands/launch.ts";
 import { remove } from "../src/commands/remove.ts";
 import { edit } from "../src/commands/edit.ts";
-import { profileHome, profileLifecycleLockPath } from "../src/core/paths.ts";
+import { launcherPath, profileHome, profileLifecycleLockPath } from "../src/core/paths.ts";
 import { authBackupPath, authPath } from "../src/core/auth.ts";
 import { find, remove as removeRegistry } from "../src/core/registry.ts";
 
@@ -34,6 +34,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const key of [
     "CODEX_MULTI_BASE_HOME",
     "CODEX_MULTI_HOME",
@@ -73,6 +74,17 @@ describe("import and launch", () => {
     },
   );
 
+  it("allows an immediate retry after fixing invalid base config", async () => {
+    const config = join(root, "base", "config.toml");
+    await fs.writeFile(config, "[broken");
+    await expect(add({ name: "Work", slug: "work", importCurrent: true })).rejects.toThrow("base config.toml is invalid");
+    await expect(fs.lstat(profileHome("work"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await fs.readFile(config, "utf8")).toBe("[broken");
+    await fs.writeFile(config, 'model = "shared"\n');
+    await add({ name: "Work", slug: "work", importCurrent: true });
+    expect(await find("work")).toMatchObject({ label: "Work" });
+  });
+
   it("does not delete a pre-existing orphan profile directory", async () => {
     const orphan = profileHome("orphan");
     await fs.mkdir(orphan, { recursive: true });
@@ -81,6 +93,18 @@ describe("import and launch", () => {
       add({ name: "Orphan", slug: "orphan", importCurrent: true }),
     ).rejects.toThrow("already exists");
     expect(await fs.readFile(join(orphan, "keep.txt"), "utf8")).toBe("do not delete");
+  });
+
+  it.each(["conflict", "missing PATH entry", "ready"])("suggests a usable launch command for %s", async situation => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    if (situation === "conflict") {
+      await fs.mkdir(join(root, "bin"));
+      await fs.writeFile(launcherPath("work"), "other tool");
+    }
+    if (situation === "missing PATH entry") process.env.PATH = originalPath ?? "";
+    await add({ name: "Work", slug: "work", importCurrent: true });
+    const command = situation === "ready" ? "codex-work" : "npx codex-multi@latest launch work";
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(`Launch it with: ${command}`));
   });
 
   it("keeps a committed profile when launcher creation fails", async () => {

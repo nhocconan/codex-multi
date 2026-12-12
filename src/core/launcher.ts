@@ -107,11 +107,11 @@ async function runCodex(profile: Profile, home: string, args: string[]): Promise
 
 const ROOT_VALUE_FLAGS = new Set([
   "-c", "--config", "--enable", "--disable", "--remote", "--remote-auth-token-env",
-  "-i", "--image", "-m", "--model", "--local-provider", "-p", "--profile",
+  "--env", "-i", "--image", "-m", "--model", "--local-provider", "-p", "--profile",
   "-s", "--sandbox", "-C", "--cd", "--add-dir", "-a", "--ask-for-approval",
 ]);
 const ROOT_SWITCHES = new Set([
-  "--strict-config", "--oss", "--approve-for-me", "--dangerously-bypass-approvals-and-sandbox",
+  "--strict-config", "--cloud", "--oss", "--approve-for-me", "--dangerously-bypass-approvals-and-sandbox",
   "--dangerously-bypass-hook-trust", "--worktree", "--search", "--no-alt-screen", "--no-daemon",
   "--full-auto", "--yolo",
 ]);
@@ -132,7 +132,7 @@ function identifyInvocation(args: string[]): { command?: string; index: number; 
         while (index + 1 < args.length && !args[index + 1]!.startsWith("-")) index++;
       }
     } else if (!ROOT_SWITCHES.has(arg)) {
-      throw new Error("Unsupported Codex global option; place supported global options before the command.");
+      throw new Error("Unsupported Codex global option. Check codex --help and update codex-multi, then run cpm sync.");
     }
   }
   return { index: -1, readOnly: false };

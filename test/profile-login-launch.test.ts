@@ -98,6 +98,7 @@ describe("logged-out profile launchers", () => {
     ["-Cworkspace", "--enable", "example", "login", "--device-auth"],
     ["--image=fixture.png", "login", "--device-auth"],
     ["-ifixture.png", "login", "--device-auth"],
+    ["--cloud", "--env", "fixture", "login", "--device-auth"],
   ])("blocks prefixed login while desktop is active: %j", async (...args) => {
     const previous = await previousAuth();
     vi.mocked(assertDesktopStopped).mockRejectedValue(new Error("Close desktop first"));
@@ -118,7 +119,7 @@ describe("logged-out profile launchers", () => {
     await expect(fs.stat(`${authPath("conan")}.cpm-backup`)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  it.each([["logout"], ["-c", 'model="test"', "logout"], ["-ifixture.png", "logout"]])("blocks logout while desktop is active: %j", async (...args) => {
+  it.each([["logout"], ["-c", 'model="test"', "logout"], ["-ifixture.png", "logout"], ["--cloud", "--env=fixture", "logout"]])("blocks logout while desktop is active: %j", async (...args) => {
     const previous = await previousAuth();
     vi.mocked(assertDesktopStopped).mockRejectedValue(new Error("Close desktop first"));
 
@@ -131,6 +132,7 @@ describe("logged-out profile launchers", () => {
   it.each([
     ["exec", "login"], ["exec", "--", "login"], ["exec", "logout"],
     ["-C", "login", "exec", "hello"], ["--image", "login"],
+    ["--cloud", "--env", "app", "hello"], ["--cloud", "--env=fixture", "hello"],
   ])("preserves prompts and root-option values literally: %j", async (...args) => {
     await previousAuth();
     await expect(launch("conan", args)).resolves.toBe(0);
@@ -149,8 +151,13 @@ describe("logged-out profile launchers", () => {
     await expect(fs.stat(authPath("conan"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  it.each([["app"], ["-C", "workspace", "app"], ["app", "workspace"], ["app", "--", "--help"]])("directs native desktop launches to the isolated command: %j", async (...args) => {
+  it.each([["app"], ["-C", "workspace", "app"], ["app", "workspace"], ["app", "--", "--help"], ["--cloud", "--env", "fixture", "app"]])("directs native desktop launches to the isolated command: %j", async (...args) => {
     await expect(launch("conan", args)).rejects.toThrow("Use cpm desktop conan");
+    await expect(calls()).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("rejects unknown global options before dispatch and suggests a manager update", async () => {
+    await expect(launch("conan", ["--future-flag", "app"])).rejects.toThrow("update codex-multi");
     await expect(calls()).rejects.toMatchObject({ code: "ENOENT" });
   });
 

@@ -22,8 +22,8 @@ export async function remove(slug: string, yes = false): Promise<void> {
   if (!profile) throw new Error(`unknown profile: ${slug}`);
   const desktopActive = desktopConfigOf(profile)?.enabled === true;
   const question = desktopActive
-    ? `Remove ${profile.label}, its isolated login, and its desktop alias?`
-    : `Remove ${profile.label} and its isolated login?`;
+    ? `Delete ${profile.label}, its login, private history, desktop alias and app data?`
+    : `Delete ${profile.label}, its login, private history and any desktop app data?`;
   if (!yes && !(await confirm(question))) {
     console.log("Kept.");
     return;

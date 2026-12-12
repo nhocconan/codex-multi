@@ -4,6 +4,24 @@ import { lock } from "proper-lockfile";
 
 const inProcessLocks = new Map<string, Promise<void>>();
 
+class LockBusyError extends Error {
+  constructor(readonly path: string, cause: unknown) {
+    super(`another codex-multi operation holds ${path}`, { cause });
+  }
+}
+
+/** Best-effort maintenance may defer a busy resource, but never an action failure. */
+export async function tryWithFileLock(path: string, action: () => Promise<void>): Promise<boolean> {
+  if (inProcessLocks.has(path)) return false;
+  try {
+    await withFileLock(path, action, 0);
+    return true;
+  } catch (error) {
+    if (error instanceof LockBusyError && error.path === path) return false;
+    throw error;
+  }
+}
+
 export async function withFileLock<T>(
   path: string,
   action: () => Promise<T>,
@@ -50,9 +68,7 @@ async function withCrossProcessLock<T>(
     });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ELOCKED") {
-      throw new Error(`another codex-multi operation holds ${path}`, {
-        cause: error,
-      });
+      throw new LockBusyError(path, error);
     }
     throw error;
   }

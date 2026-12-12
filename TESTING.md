@@ -20,11 +20,35 @@ That command runs:
 
 The CI security job also runs `npm audit --audit-level=moderate`, including dev
 dependencies. Run `npm audit` locally when checking current advisories.
-Development checks use Node 22; the distributed CLI still targets Node 18+.
+Development checks use Node 22 and 24. The distributed CLI targets Node 18+.
+
+## Codex compatibility
+
+Local checks on Apple silicon on December 12, 2026 used these builds.
+
+| Distribution | CLI version | Checks passed |
+| --- | --- | --- |
+| [Stable Codex CLI](https://github.com/openai/codex/releases/tag/rust-v0.177.3) | 0.177.3 | Native smoke suite |
+| [ChatGPT for macOS](https://persistent.oaistatic.com/codex-app-prod/appcast.xml) 26.1209.32027 | 0.177.3 | Native smoke suite and temporary alias creation, sync, doctor and removal |
+| ChatGPT for macOS 26.1204.51411 | 0.176.0-alpha.10 | Native smoke suite |
+
+The compatibility workflow runs against `@openai/codex@latest` on pull
+requests, weekly and on demand. For local testing against ChatGPT on macOS,
+use the executable inside the official app bundle.
+
+```sh
+CODEX_MULTI_CODEX_BIN="/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex" \
+  npm run test:native-cli
+```
+
+The desktop checks cover its CLI backend and app-server protocol. Temporary
+alias checks use the app's metadata and icon with system registration disabled.
+These checks exclude graphical sign-in, live Cloud jobs and connector consent.
 
 With the official CLI installed, run `npm run test:native-cli` after a Codex
-upgrade. It builds the manager and exercises login status, leading global
-options, named config profiles, help, and shell completion against the installed
+upgrade. It builds the manager, creates a profile by passing a synthetic API
+key over stdin, runs doctor and checks the generated Unix launcher. It exercises
+login status, Cloud option parsing, named config profiles, help and completion against the installed
 binary. A loopback Responses fixture records the input of each turn. Two
 profiles exercise same-ID resume, the ChatGPT account mismatch, native fork,
 and a round trip through the desktop app-server protocol. The test checks the
@@ -92,8 +116,9 @@ before reporting the release as available.
 - Integration tests import a fake file-based login and launch a fake Codex
   executable through a real profile home.
 - Packaging is checked with `npm pack --dry-run`.
-- GitHub Actions runs typecheck, tests, build, tarball installation, and binary
-  smoke checks on Node 18 and Node 22 across Ubuntu, macOS, and Windows.
+- GitHub Actions runs typecheck, tests, build, tarball installation and binary
+  smoke checks on Node 22 and 24 across Ubuntu, macOS and Windows. It also
+  runs the built CLI on Node 18 without loading the newer development tools.
 
 ## Conventions
 

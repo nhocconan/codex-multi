@@ -9,9 +9,9 @@ import {
   validSlug,
   type Profile,
 } from "../core/registry.ts";
-import { isOnPath, profileHome, profileMutationLockPath } from "../core/paths.ts";
+import { isOnPath, launcherPath, profileHome, profileMutationLockPath } from "../core/paths.ts";
 import { buildProfileHome } from "../core/profile-home.ts";
-import { copyCurrentAuth, inspectAuth } from "../core/auth.ts";
+import { assertProfileAuthIsolation, copyCurrentAuth, inspectAuth } from "../core/auth.ts";
 import { withFileLock } from "../core/lock.ts";
 import { login, type LoginOptions } from "../core/login.ts";
 import { syncLaunchers } from "../core/wrappers.ts";
@@ -65,9 +65,13 @@ async function addLocked(label: string, slug: string, options: AddOptions): Prom
     createdAt: new Date().toISOString(),
     ...(options.separated ? { separated: true } : {}),
   };
-  await buildProfileHome(slug, options.separated === true);
+  // The mutation lock already created the parent. Only roll back a directory
+  // that this operation exclusively created, including on config errors.
+  await assertProfileAuthIsolation(slug);
+  await fs.mkdir(profileHome(slug), { mode: 0o700 });
   let committed = false;
   try {
+    await buildProfileHome(slug, options.separated === true);
     if (options.importCurrent) {
       await copyCurrentAuth(slug);
     } else {
@@ -78,14 +82,16 @@ async function addLocked(label: string, slug: string, options: AddOptions): Prom
     if (!status.ok) throw new Error(status.problem ?? "profile login is invalid");
     await append(profile);
     committed = true;
+    let launchCommand = `npx codex-multi@latest launch ${slug}`;
     try {
       const result = await syncLaunchers(await loadRegistered());
       printConflicts(result.conflicts);
       if (!isOnPath(result.dir)) {
         process.stderr.write(
-          `\n${result.dir} is not on PATH yet. Add this to your shell profile:\n` +
-            `  export PATH="${result.dir}:$PATH"\n`,
+          `\nAdd ${result.dir} to your PATH and reopen the terminal to use the launcher.\n`,
         );
+      } else if (!result.conflicts.includes(launcherPath(slug))) {
+        launchCommand = `codex-${slug}`;
       }
     } catch (error) {
       process.stderr.write(
@@ -106,7 +112,7 @@ async function addLocked(label: string, slug: string, options: AddOptions): Prom
         );
       }
     }
-    console.log(`\nAdded ${label}. Launch it with: codex-${slug}`);
+    console.log(`\nAdded ${label}. Launch it with: ${launchCommand}`);
   } catch (error) {
     if (!committed) await fs.rm(profileHome(slug), { recursive: true, force: true });
     throw error;
