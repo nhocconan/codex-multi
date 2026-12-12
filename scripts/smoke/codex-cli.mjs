@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
@@ -18,6 +18,7 @@ const env = {
   CODEX_SQLITE_HOME: "",
   HOME: root,
   USERPROFILE: root,
+  PATH: [join(root, "bin"), process.env.PATH].join(delimiter),
   XDG_CONFIG_HOME: join(root, "config"),
   CODEX_HOME: base,
   CODEX_MULTI_HOME: state,
@@ -157,19 +158,31 @@ async function checkResume() {
 
 try {
   await mkdir(base, { recursive: true });
-  await mkdir(home, { recursive: true });
   await writeFile(join(base, "config.toml"), 'cli_auth_credentials_store="ephemeral"\n');
   await writeFile(join(base, "work.config.toml"), 'cli_auth_credentials_store="ephemeral"\n');
-  await writeFile(join(home, "auth.json"), '{"OPENAI_API_KEY":"fake-native-smoke-key"}', { mode: 0o600 });
-  await writeFile(join(state, "profiles.json"), JSON.stringify([
-    { slug: "smoke", label: "Smoke", createdAt: new Date().toISOString() },
-  ]));
+  await exec(process.execPath, [manager, "add", "--name", "Smoke", "--slug", "smoke",
+    "--api-key-env", "CPM_SMOKE_KEY"], {
+    cwd: root, env: { ...env, CPM_SMOKE_KEY: "fake-native-smoke-key" }, timeout: 15_000,
+  });
+  const authBefore = await readFile(join(home, "auth.json"));
+  await assert.rejects(stat(join(base, "auth.json")), { code: "ENOENT" });
+  await exec(process.execPath, [manager, "doctor"], { cwd: root, env, timeout: 10_000 });
+  if (process.platform !== "win32") {
+    const { stdout } = await exec(join(root, "bin", "codex-smoke"), ["--version"], {
+      cwd: root, env, timeout: 10_000,
+    });
+    const version = stdout.match(/codex-cli [\w.-]+/)?.[0];
+    assert.ok(version, "launcher did not report the Codex version");
+    console.log(`PASS generated launcher (${version})`);
+  }
+  console.log("PASS add, isolated file login and doctor");
 
   const cases = [
     ["login", "status"],
     ["-c", 'model="gpt-test"', "login", "status"],
     ["exec", "--help"],
     ["--profile", "work", "exec", "--help"],
+    ["--cloud", "--env", "fixture", "--help"],
     ["--help"],
     ["help", "login"],
     ["completion", "bash"],
@@ -189,7 +202,7 @@ try {
     configBefore = config;
     console.log(`PASS ${args.join(" ")}`);
   }
-  assert.equal(await readFile(join(home, "auth.json"), "utf8"), '{"OPENAI_API_KEY":"fake-native-smoke-key"}');
+  assert.ok(authBefore.equals(await readFile(join(home, "auth.json"))), "read-only commands changed profile auth");
   await checkResume();
   console.log("Native smoke passed with synthetic credentials and a loopback model provider.");
 } catch (error) {

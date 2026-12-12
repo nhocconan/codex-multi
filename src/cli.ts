@@ -273,7 +273,8 @@ function hasFlag(flags: Flags, ...names: string[]): boolean {
 function printHelp(): void {
   console.log(`codex-multi ${VERSION}
 
-Run multiple Codex CLI accounts side by side.
+Run multiple Codex accounts side by side. Each profile has its own login.
+Profiles share local history, skills and plugins by default.
 
 Usage:
   cpm                              Interactive picker
@@ -287,7 +288,7 @@ Usage:
   cpm callback-router <enable|disable|status>  Optional browser approval routing (macOS)
   cpm login <slug> [options]       Sign in again (rollback on failure)
   cpm edit <slug> [options]        Rename a profile or launcher
-  cpm remove <slug> [--yes]        Delete a profile and its isolated auth
+  cpm remove <slug> [--yes]        Delete a profile, login and private data
   cpm sync                         Refresh shared config and launchers
   cpm doctor                       Audit isolation, auth, and launchers
 
@@ -301,7 +302,7 @@ Profile options:
   --desktop-name <name>            Custom desktop alias name
   --desktop-color <color>          Alias icon badge color (auto|none|red|orange|yellow|
                                    green|teal|blue|purple|pink|cyan|lime)
-  --separated                      Keep this profile's Codex state fully private
+  --separated                      Private history, skills and plugins. Mirrors base config.
 
 Edit options:
   --desktop / --no-desktop         Enable or remove the desktop app alias
@@ -309,11 +310,14 @@ Edit options:
   --desktop-color <color>          Change the alias icon badge color
 
 Examples:
-  npx codex-multi add --name Personal --slug personal
-  npx codex-multi add --name Work --slug work --device-auth
-  npx codex-multi add --name Work --slug work --desktop
-  codex-personal
+  cpm add --name Personal --slug personal
+  cpm add --name Work --slug work --separated
+  cpm list
+  codex-work login status
   codex-work exec "review this repository"
+  cpm edit work --desktop           # macOS only
+
+Without a global install, replace cpm with npx codex-multi@latest.
 `);
 }
 

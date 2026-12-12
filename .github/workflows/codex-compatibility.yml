@@ -1,0 +1,30 @@
+name: Codex compatibility
+
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  native-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check the latest stable Codex with synthetic accounts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/codex" --ignore-scripts @openai/codex@latest
+          export CODEX_MULTI_CODEX_BIN="$RUNNER_TEMP/codex/node_modules/.bin/codex"
+          "$CODEX_MULTI_CODEX_BIN" --version
+          npm run test:native-cli

@@ -22,6 +22,9 @@ import {
   validAliasName,
 } from "../src/core/desktop.ts";
 import { setDesktopEnabledLocked } from "../src/commands/desktop.ts";
+import { sync } from "../src/commands/sync.ts";
+import { withFileLock } from "../src/core/lock.ts";
+import { launcherPath, profileHome, profileMutationLockPath } from "../src/core/paths.ts";
 import { buildProfileHome, isPrivateName } from "../src/core/profile-home.ts";
 import { append } from "../src/core/registry.ts";
 import type { Profile } from "../src/core/registry.ts";
@@ -86,12 +89,45 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   for (const [key, value] of Object.entries(savedEnv)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
   await fs.rm(root, { recursive: true, force: true });
+});
+
+describe("sync while a profile is running", () => {
+  it("refreshes launchers and idle homes while preserving the busy profile and alias", async () => {
+    vi.stubEnv("CODEX_MULTI_BIN_DIR", join(root, "bin"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const profile = envProfile(work, { enabled: true, appPath: fakeAppPath, appName: "ChatGPT" });
+    await append(profile);
+    await append({ ...work, slug: "idle", label: "Idle" });
+    await syncDesktopAliases([profile]);
+    const script = join(desktopAliasPath("ChatGPT Work"), "Contents", "MacOS", "codex-multi-desktop");
+    await fs.writeFile(script, "old script");
+    await withFileLock(profileMutationLockPath("work"), async () => {
+      await sync();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("work is busy"));
+      expect(existsSync(profileHome("work"))).toBe(false);
+      expect(existsSync(join(profileHome("idle"), "config.toml"))).toBe(true);
+      for (const slug of ["work", "idle"]) expect(existsSync(launcherPath(slug))).toBe(true);
+      expect(await fs.readFile(script, "utf8")).toBe("old script");
+      const deferred = await syncDesktopAliases([{ ...work, desktop: { enabled: false } }]);
+      expect(deferred.removed).toBe(0);
+      expect((await syncDesktopAliases([profile])).conflicts[0]).toContain("work is busy");
+    });
+    await sync();
+    expect(existsSync(join(profileHome("work"), "config.toml"))).toBe(true);
+    // The command only invokes desktop reconciliation on macOS. Exercise
+    // the portable fake bundle directly on the other CI platforms.
+    if (process.platform !== "darwin") {
+      expect((await syncDesktopAliases([profile])).updated).toBe(1);
+    }
+    expect(await fs.readFile(script, "utf8")).toContain("codex-multi desktop launcher");
+  });
 });
 
 describe("desktop detection", () => {

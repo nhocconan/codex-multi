@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node: [18, 22]
+        node: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -39,7 +39,6 @@ jobs:
       - run: npm run build
       - run: node dist/cli.js --version
       - name: Package smoke test
-        if: matrix.os != 'windows-latest' || matrix.node == 22
         shell: bash
         run: |
           npm pack --silent
@@ -49,3 +48,11 @@ jobs:
           "$TEMP_PROJECT/node_modules/.bin/cpm" --version
           "$TEMP_PROJECT/node_modules/.bin/codex-multi" --version
           "$TEMP_PROJECT/node_modules/.bin/codex-multi" --help
+      # Vitest 4 requires a newer Node than the distributed CLI.
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: matrix.node == 22
+        with:
+          node-version: 18
+      - name: Check bundled CLI on minimum runtime
+        if: matrix.node == 22
+        run: node dist/cli.js --help

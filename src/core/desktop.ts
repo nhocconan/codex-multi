@@ -8,7 +8,7 @@ import { baseCodexHome, dataRoot, profileHome, profileHomesDir, profilesFile, pr
 import { findRegistered, loadRegistered, type Profile } from "./registry.ts";
 import { renderBadgedIcns, type Rgb } from "./icon.ts";
 import { VERSION } from "../version.ts";
-import { withFileLock } from "./lock.ts";
+import { tryWithFileLock, withFileLock } from "./lock.ts";
 import { ensureCallbackRouterHandler } from "./callback-router.ts";
 import { prepareDesktopLaunch, waitForDesktopStartup } from "./desktop-runtime.ts";
 import { atomicWrite } from "./atomic-write.ts";
@@ -560,14 +560,13 @@ export async function syncDesktopAliases(profiles: Profile[]): Promise<DesktopSy
 
   await withFileLock(join(desktopAppsDir(), ".codex-multi-aliases.lock"), installDesktopManager);
 
-  const enabledSlugs = new Set<string>();
+  const deferred = new Set<string>();
   for (const snapshot of profiles) {
-    await withFileLock(profileMutationLockPath(snapshot.slug), async () => {
+    const refreshed = await tryWithFileLock(profileMutationLockPath(snapshot.slug), async () => {
       const profile = harnessMode() ? snapshot : await findRegistered(snapshot.slug);
       if (!profile) return;
       const config = desktopConfigOf(profile);
       if (!config?.enabled) return;
-      enabledSlugs.add(profile.slug);
       const app = await resolveConfiguredApp(config);
       if (!app) {
         result.conflicts.push(
@@ -610,12 +609,19 @@ export async function syncDesktopAliases(profiles: Profile[]): Promise<DesktopSy
         result.conflicts.push(`${profile.label}: ${(error as Error).message}`);
       }
     });
+    if (!refreshed) {
+      deferred.add(snapshot.slug);
+      if (desktopConfigOf(snapshot)?.enabled) {
+        result.conflicts.push(`${snapshot.slug} is busy. The desktop runtime was refreshed. Run cpm sync after exit to refresh the alias bundle.`);
+      }
+    }
   }
 
   await withFileLock(join(desktopAppsDir(), ".codex-multi-aliases.lock"), async () => {
-    const wanted = harnessMode() ? enabledSlugs : new Set((await loadRegistered()).filter(p => desktopConfigOf(p)?.enabled).map(p => p.slug));
+    const current = harnessMode() ? profiles : await loadRegistered();
+    const wanted = new Set(current.filter(p => desktopConfigOf(p)?.enabled).map(p => p.slug));
     for (const owned of await ownedAliasBundles()) {
-      if (wanted.has(owned.slug)) continue;
+      if (wanted.has(owned.slug) || deferred.has(owned.slug)) continue;
       try {
         await removeBundle(owned.path);
         result.removed++;
